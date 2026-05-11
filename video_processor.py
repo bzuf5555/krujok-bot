@@ -3,9 +3,12 @@ FFmpeg yordamida videoni Telegram кружок (video_note) formatiga o'zgartira
 Videoni markazdan kvadrat (1:1) shaklga kesib, 512x512 ga kichraytiradi.
 """
 
+import logging
 import os
 import subprocess
 import tempfile
+
+logger = logging.getLogger(__name__)
 
 MAX_DURATION_SEC = 60
 TARGET_SIZE_PX = 512
@@ -18,18 +21,37 @@ def process_video_for_circle(input_path: str) -> str:
     Returns: qayta ishlangan fayl yo'li (caller o'chirishi shart)
     Raises: RuntimeError — FFmpeg muvaffaqiyatsiz bo'lsa
     """
+    # Kiruvchi video haqida ma'lumot olish (debug uchun)
+    probe = subprocess.run(
+        [
+            "ffprobe", "-v", "error",
+            "-select_streams", "v:0",
+            "-show_entries", "stream=codec_name,width,height,r_frame_rate",
+            "-of", "default=noprint_wrappers=1",
+            input_path,
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    if probe.returncode == 0:
+        logger.info("ffprobe: %s", probe.stdout.strip())
+    else:
+        logger.warning("ffprobe xatosi: %s", probe.stderr.strip()[:300])
+
     fd, output_path = tempfile.mkstemp(suffix=".mp4")
     os.close(fd)
 
-    # Markazdan kvadrat crop + 512x512 ga scale + 60s limit
+    # Single-quoted min() — FFmpeg filter parser xato qilmasligi uchun
     vf_filter = (
-        f"crop=min(iw\\,ih):min(iw\\,ih),"
+        f"crop=w='min(iw,ih)':h='min(iw,ih)',"
         f"scale={TARGET_SIZE_PX}:{TARGET_SIZE_PX}"
     )
 
     cmd = [
         "ffmpeg",
         "-y",
+        "-loglevel", "warning",
         "-i", input_path,
         "-t", str(MAX_DURATION_SEC),
         "-vf", vf_filter,
@@ -43,6 +65,8 @@ def process_video_for_circle(input_path: str) -> str:
         output_path,
     ]
 
+    logger.info("FFmpeg boshlandi: %s", " ".join(cmd))
+
     result = subprocess.run(
         cmd,
         capture_output=True,
@@ -55,9 +79,11 @@ def process_video_for_circle(input_path: str) -> str:
             os.unlink(output_path)
         except OSError:
             pass
-        error_tail = result.stderr[-600:] if result.stderr else "noma'lum xato"
-        raise RuntimeError(f"FFmpeg xatosi:\n{error_tail}")
+        stderr_tail = result.stderr[-1000:] if result.stderr else "noma'lum xato"
+        logger.error("FFmpeg muvaffaqiyatsiz (rc=%d):\n%s", result.returncode, stderr_tail)
+        raise RuntimeError(f"FFmpeg xatosi (rc={result.returncode}):\n{stderr_tail}")
 
+    logger.info("FFmpeg muvaffaqiyatli tugadi: %s", output_path)
     return output_path
 
 
