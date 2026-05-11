@@ -12,6 +12,11 @@ logger = logging.getLogger(__name__)
 
 MAX_DURATION_SEC = 60
 TARGET_SIZE_PX = 512
+MAX_DIMENSION_PX = 1280  # server RAM cheklovi sababli
+
+
+class VideoResolutionError(Exception):
+    """Video o'lcham server uchun juda katta."""
 
 
 def process_video_for_circle(input_path: str) -> str:
@@ -19,9 +24,10 @@ def process_video_for_circle(input_path: str) -> str:
     Berilgan video faylni кружок formatiga o'zgartiradi.
 
     Returns: qayta ishlangan fayl yo'li (caller o'chirishi shart)
-    Raises: RuntimeError — FFmpeg muvaffaqiyatsiz bo'lsa
+    Raises:
+        VideoResolutionError — video o'lcham juda katta bo'lsa
+        RuntimeError        — FFmpeg muvaffaqiyatsiz bo'lsa
     """
-    # Kiruvchi video haqida ma'lumot olish (debug uchun)
     probe = subprocess.run(
         [
             "ffprobe", "-v", "error",
@@ -34,18 +40,33 @@ def process_video_for_circle(input_path: str) -> str:
         text=True,
         timeout=30,
     )
+
+    width = height = 0
     if probe.returncode == 0:
+        for line in probe.stdout.splitlines():
+            if line.startswith("width="):
+                width = int(line.split("=")[1])
+            elif line.startswith("height="):
+                height = int(line.split("=")[1])
         logger.info("ffprobe: %s", probe.stdout.strip())
     else:
         logger.warning("ffprobe xatosi: %s", probe.stderr.strip()[:300])
 
+    if width > MAX_DIMENSION_PX or height > MAX_DIMENSION_PX:
+        raise VideoResolutionError(
+            f"Video o'lcham juda katta: {width}×{height} piksel.\n"
+            f"Maksimal ruxsat: {MAX_DIMENSION_PX}×{MAX_DIMENSION_PX} piksel.\n"
+            f"Iltimos, videoni kichikroq o'lchamda yuboring\n"
+            f"(masalan, Telegram da 'Fayl sifatida' emas, 'Video' sifatida yuboring)."
+        )
+
     fd, output_path = tempfile.mkstemp(suffix=".mp4")
     os.close(fd)
 
-    # Single-quoted min() — FFmpeg filter parser xato qilmasligi uchun
     vf_filter = (
-        f"crop=w='min(iw,ih)':h='min(iw,ih)',"
         f"scale={TARGET_SIZE_PX}:{TARGET_SIZE_PX}"
+        f":force_original_aspect_ratio=increase:flags=fast_bilinear,"
+        f"crop={TARGET_SIZE_PX}:{TARGET_SIZE_PX}"
     )
 
     cmd = [
@@ -56,9 +77,9 @@ def process_video_for_circle(input_path: str) -> str:
         "-t", str(MAX_DURATION_SEC),
         "-vf", vf_filter,
         "-c:v", "libx264",
-        "-preset", "ultrafast",  # eng kam xotira sarflaydi
+        "-preset", "ultrafast",
         "-crf", "28",
-        "-threads", "1",         # RAM tejash uchun
+        "-threads", "1",
         "-c:a", "aac",
         "-b:a", "64k",
         "-movflags", "+faststart",
