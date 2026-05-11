@@ -56,10 +56,11 @@ def process_video_for_circle(input_path: str) -> str:
         "-t", str(MAX_DURATION_SEC),
         "-vf", vf_filter,
         "-c:v", "libx264",
-        "-preset", "fast",
-        "-crf", "23",
+        "-preset", "ultrafast",  # eng kam xotira sarflaydi
+        "-crf", "28",
+        "-threads", "1",         # RAM tejash uchun
         "-c:a", "aac",
-        "-b:a", "128k",
+        "-b:a", "64k",
         "-movflags", "+faststart",
         "-pix_fmt", "yuv420p",
         output_path,
