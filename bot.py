@@ -107,11 +107,23 @@ async def handle_video(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         await status_msg.delete()
 
     except RuntimeError as exc:
-        logger.error("FFmpeg xatosi: %s", exc)
-        await status_msg.edit_text(
-            "Video qayta ishlashda xato yuz berdi.\n"
-            "Boshqa video yoki kichikroq fayl sinab ko'ring."
-        )
+        msg = str(exc)
+        if msg.startswith("VIDEO_TOO_LARGE:"):
+            _, w, h = msg.split(":")
+            logger.warning("O'lcham katta: %sx%s", w, h)
+            await status_msg.edit_text(
+                f"Video o'lcham juda katta: {w}×{h} piksel.\n\n"
+                "Iltimos, videoni Telegram da:\n"
+                "📎 Fayl sifatida EMAS\n"
+                "🎬 Video sifatida yuboring\n\n"
+                "Telegram videoni avtomatik kichraytiradi va bot ishlaydi."
+            )
+        else:
+            logger.error("FFmpeg xatosi: %s", exc)
+            await status_msg.edit_text(
+                "Video qayta ishlashda xato yuz berdi.\n"
+                "Boshqa video yoki kichikroq fayl sinab ko'ring."
+            )
     except TelegramError as exc:
         logger.error("Telegram API xatosi: %s", exc, exc_info=True)
         await status_msg.edit_text(

@@ -25,7 +25,7 @@ def process_video_for_circle(input_path: str) -> str:
         [
             "ffprobe", "-v", "error",
             "-select_streams", "v:0",
-            "-show_entries", "stream=codec_name,width,height,r_frame_rate",
+            "-show_entries", "stream=codec_name,width,height",
             "-of", "default=noprint_wrappers=1",
             input_path,
         ],
@@ -34,10 +34,22 @@ def process_video_for_circle(input_path: str) -> str:
         timeout=30,
     )
 
+    width = height = 0
     if probe.returncode == 0:
+        for line in probe.stdout.splitlines():
+            if line.startswith("width="):
+                width = int(line.split("=")[1])
+            elif line.startswith("height="):
+                height = int(line.split("=")[1])
         logger.info("ffprobe: %s", probe.stdout.strip())
     else:
-        logger.warning("ffprobe xatosi: %s", probe.stderr.strip()[:300])
+        logger.warning("ffprobe xatosi: %s", probe.stderr.strip()[:200])
+
+    # 0.15 GB RAM server: 1280px dan katta videolar uchun xotira yetmaydi
+    if (width > 1280 or height > 1280) and width > 0:
+        raise RuntimeError(
+            f"VIDEO_TOO_LARGE:{width}:{height}"
+        )
 
     fd, output_path = tempfile.mkstemp(suffix=".mp4")
     os.close(fd)
@@ -80,11 +92,11 @@ def process_video_for_circle(input_path: str) -> str:
             os.unlink(output_path)
         except OSError:
             pass
-        stderr_tail = result.stderr[-1000:] if result.stderr else "noma'lum xato"
+        stderr_tail = result.stderr[-800:] if result.stderr else "noma'lum xato"
         logger.error("FFmpeg muvaffaqiyatsiz (rc=%d):\n%s", result.returncode, stderr_tail)
         raise RuntimeError(f"FFmpeg xatosi (rc={result.returncode}):\n{stderr_tail}")
 
-    logger.info("FFmpeg muvaffaqiyatli tugadi: %s", output_path)
+    logger.info("FFmpeg tugadi: %s", output_path)
     return output_path
 
 
