@@ -8,6 +8,7 @@ import os
 import tempfile
 
 from telegram import Update
+from telegram.error import TelegramError
 from telegram.ext import (
     Application,
     CommandHandler,
@@ -25,7 +26,8 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-MAX_FILE_BYTES = 50 * 1024 * 1024  # 50 MB
+# Telegram Bot API faqat 20 MB gacha fayl yuklab olishga ruxsat beradi
+MAX_FILE_BYTES = 20 * 1024 * 1024  # 20 MB
 
 MIME_TO_EXT: dict[str, str] = {
     "video/mp4": ".mp4",
@@ -43,7 +45,7 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         "Menga istalgan video yuboring — men uni кружок qilib qaytaraman.\n\n"
         "Cheklovlar:\n"
         "  • Maksimal davomiylik: 60 soniya\n"
-        "  • Maksimal hajm: 50 MB\n"
+        "  • Maksimal hajm: 20 MB\n"
         "  • Har qanday o'lcham qabul qilinadi (men kvadratga moslashtiraman)"
     )
 
@@ -71,7 +73,7 @@ async def handle_video(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         size_mb = video.file_size // (1024 * 1024)
         await message.reply_text(
             f"Fayl juda katta: {size_mb} MB.\n"
-            f"Maksimal ruxsat etilgan: 50 MB."
+            f"Maksimal ruxsat etilgan: 20 MB."
         )
         return
 
@@ -110,9 +112,18 @@ async def handle_video(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
             "Video qayta ishlashda xato yuz berdi.\n"
             "Boshqa video yoki kichikroq fayl sinab ko'ring."
         )
+    except TelegramError as exc:
+        logger.error("Telegram API xatosi: %s", exc, exc_info=True)
+        await status_msg.edit_text(
+            "Telegram xatosi yuz berdi.\n"
+            "Video 20 MB dan kichik bo'lishi kerak."
+        )
     except Exception as exc:
         logger.error("Kutilmagan xato: %s", exc, exc_info=True)
-        await status_msg.edit_text("Xato yuz berdi. Keyinroq urinib ko'ring.")
+        await status_msg.edit_text(
+            "Xato yuz berdi. Keyinroq urinib ko'ring.\n"
+            "Video 20 MB dan kichik va MP4/MOV formatida bo'lsin."
+        )
     finally:
         for path in (input_path, output_path):
             if path and os.path.exists(path):
