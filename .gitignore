@@ -1,0 +1,18 @@
+# Maxfiy fayllar — hech qachon git ga qo'shilmaydi
+.env
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Vaqtinchalik video fayllar
+*.tmp
+*.temp
+tmp/
+temp/
+
+# IDE
+.vscode/
+.idea/
