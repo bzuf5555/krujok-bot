@@ -18,7 +18,7 @@ from telegram.ext import (
 )
 
 from token_manager import load_token
-from video_processor import VideoResolutionError, check_ffmpeg, process_video_for_circle
+from video_processor import check_ffmpeg, process_video_for_circle
 
 logging.basicConfig(
     format="%(asctime)s | %(levelname)s | %(message)s",
@@ -106,9 +106,6 @@ async def handle_video(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
 
         await status_msg.delete()
 
-    except VideoResolutionError as exc:
-        logger.warning("O'lcham xatosi: %s", exc)
-        await status_msg.edit_text(str(exc))
     except RuntimeError as exc:
         logger.error("FFmpeg xatosi: %s", exc)
         await status_msg.edit_text(

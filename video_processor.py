@@ -12,11 +12,6 @@ logger = logging.getLogger(__name__)
 
 MAX_DURATION_SEC = 60
 TARGET_SIZE_PX = 512
-MAX_DIMENSION_PX = 1280  # server RAM cheklovi sababli
-
-
-class VideoResolutionError(Exception):
-    """Video o'lcham server uchun juda katta."""
 
 
 def process_video_for_circle(input_path: str) -> str:
@@ -24,9 +19,7 @@ def process_video_for_circle(input_path: str) -> str:
     Berilgan video faylni кружок formatiga o'zgartiradi.
 
     Returns: qayta ishlangan fayl yo'li (caller o'chirishi shart)
-    Raises:
-        VideoResolutionError — video o'lcham juda katta bo'lsa
-        RuntimeError        — FFmpeg muvaffaqiyatsiz bo'lsa
+    Raises: RuntimeError — FFmpeg muvaffaqiyatsiz bo'lsa
     """
     probe = subprocess.run(
         [
@@ -41,24 +34,10 @@ def process_video_for_circle(input_path: str) -> str:
         timeout=30,
     )
 
-    width = height = 0
     if probe.returncode == 0:
-        for line in probe.stdout.splitlines():
-            if line.startswith("width="):
-                width = int(line.split("=")[1])
-            elif line.startswith("height="):
-                height = int(line.split("=")[1])
         logger.info("ffprobe: %s", probe.stdout.strip())
     else:
         logger.warning("ffprobe xatosi: %s", probe.stderr.strip()[:300])
-
-    if width > MAX_DIMENSION_PX or height > MAX_DIMENSION_PX:
-        raise VideoResolutionError(
-            f"Video o'lcham juda katta: {width}×{height} piksel.\n"
-            f"Maksimal ruxsat: {MAX_DIMENSION_PX}×{MAX_DIMENSION_PX} piksel.\n"
-            f"Iltimos, videoni kichikroq o'lchamda yuboring\n"
-            f"(masalan, Telegram da 'Fayl sifatida' emas, 'Video' sifatida yuboring)."
-        )
 
     fd, output_path = tempfile.mkstemp(suffix=".mp4")
     os.close(fd)
