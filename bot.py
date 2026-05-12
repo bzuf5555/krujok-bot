@@ -3,6 +3,7 @@ Telegram Video → Кружок bot.
 Foydalanuvchi video yuborganda FFmpeg yordamida кружок (video_note) ga aylantiradi.
 """
 
+import asyncio
 import logging
 import os
 import tempfile
@@ -143,6 +144,21 @@ async def handle_video(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
                     pass
 
 
+async def _self_ping_loop() -> None:
+    """Render uxlamasligi uchun har 4 daqiqada o'ziga ping yuboradi."""
+    url = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
+    if not url:
+        return
+    import urllib.request
+    while True:
+        await asyncio.sleep(4 * 60)
+        try:
+            urllib.request.urlopen(url, timeout=10)
+            logger.info("Self-ping OK")
+        except Exception as exc:
+            logger.warning("Self-ping xatosi: %s", exc)
+
+
 def _start_health_server() -> None:
     """Render Web Service uchun health check HTTP server."""
     port = int(os.environ.get("PORT", 10000))
@@ -189,6 +205,13 @@ def main() -> None:
     )
 
     _start_health_server()
+
+    # Render uxlamasligi uchun self-ping
+    async def post_init(app):
+        asyncio.create_task(_self_ping_loop())
+
+    app.post_init = post_init
+
     print("Bot muvaffaqiyatli ishga tushdi. To'xtatish uchun Ctrl+C bosing.")
     app.run_polling(allowed_updates=Update.ALL_TYPES)
 
