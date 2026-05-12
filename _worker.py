@@ -27,13 +27,12 @@ def main() -> None:
             "ffmpeg", "-y", "-loglevel", "warning",
             "-i", input_path,
             "-t", "60",
+            "-filter_threads", "0",      # filter: barcha yadrolar
             "-vf", vf,
             "-c:v", "libx264",
             "-preset", "ultrafast",
             "-crf", "28",
-            "-threads", "1",
-            "-c:a", "aac",
-            "-b:a", "64k",
+            "-c:a", "copy",              # audio qayta kodlanmaydi — tez
             "-movflags", "+faststart",
             "-pix_fmt", "yuv420p",
             output_path,
@@ -42,6 +41,28 @@ def main() -> None:
         text=True,
         timeout=290,
     )
+
+    # Audio copy ishlamasa (mos format bo'lmasa), AAC ga o'giramiz
+    if result.returncode != 0 and "audio" in (result.stderr or "").lower():
+        result = subprocess.run(
+            [
+                "ffmpeg", "-y", "-loglevel", "warning",
+                "-i", input_path,
+                "-t", "60",
+                "-filter_threads", "0",
+                "-vf", vf,
+                "-c:v", "libx264",
+                "-preset", "ultrafast",
+                "-crf", "28",
+                "-c:a", "aac", "-b:a", "64k",
+                "-movflags", "+faststart",
+                "-pix_fmt", "yuv420p",
+                output_path,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=290,
+        )
 
     if result.returncode != 0:
         tail = result.stderr[-600:] if result.stderr else "noma'lum xato"
