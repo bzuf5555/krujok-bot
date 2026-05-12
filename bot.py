@@ -108,12 +108,11 @@ async def handle_video(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
 
     except RuntimeError as exc:
         msg = str(exc)
-        if msg.startswith("OOM:"):
-            _, w, h = msg.split(":")
-            logger.warning("OOM: %sx%s", w, h)
+        if msg == "OOM_KILL":
+            logger.error("Worker OOM kill")
             await status_msg.edit_text(
-                f"Kechirasiz, {w}×{h} video server uchun juda katta.\n"
-                "Video sifatini pasaytirib yuboring yoki qisqartiring."
+                "Server xotirasi yetmadi.\n"
+                "Iltimos, qisqaroq yoki kichikroq video yuboring."
             )
         else:
             logger.error("FFmpeg xatosi: %s", exc)

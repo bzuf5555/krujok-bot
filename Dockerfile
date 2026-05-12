@@ -7,6 +7,6 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY bot.py video_processor.py token_manager.py ./
+COPY bot.py video_processor.py token_manager.py _worker.py ./
 
 CMD ["python", "bot.py"]
