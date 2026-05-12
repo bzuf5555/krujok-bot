@@ -110,12 +110,10 @@ async def handle_video(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         msg = str(exc)
         if msg.startswith("OOM:"):
             _, w, h = msg.split(":")
-            logger.warning("OOM kill: %sx%s", w, h)
+            logger.warning("OOM: %sx%s", w, h)
             await status_msg.edit_text(
-                f"Video ({w}×{h}) server xotirasidan oshib ketdi.\n\n"
-                "Iltimos, videoni Telegram da fayl sifatida emas,\n"
-                "oddiy video sifatida yuboring — Telegram avtomatik\n"
-                "kichraytiradi va bot ishlaydi."
+                f"Kechirasiz, {w}×{h} video server uchun juda katta.\n"
+                "Video sifatini pasaytirib yuboring yoki qisqartiring."
             )
         else:
             logger.error("FFmpeg xatosi: %s", exc)
