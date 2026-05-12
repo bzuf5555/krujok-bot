@@ -3,6 +3,8 @@ FFmpeg yordamida videoni Telegram кружок (video_note) formatiga o'zgartira
 Videoni markazdan kvadrat (1:1) shaklga kesib, 512x512 ga kichraytiradi.
 """
 
+import ctypes
+import gc
 import logging
 import os
 import subprocess
@@ -12,6 +14,15 @@ logger = logging.getLogger(__name__)
 
 MAX_DURATION_SEC = 60
 TARGET_SIZE_PX = 512
+
+
+def _free_memory() -> None:
+    """Python heap ni tozalab, bo'sh xotirani OS ga qaytaradi."""
+    gc.collect()
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except Exception:
+        pass
 
 
 def process_video_for_circle(input_path: str) -> str:
@@ -45,12 +56,6 @@ def process_video_for_circle(input_path: str) -> str:
     else:
         logger.warning("ffprobe xatosi: %s", probe.stderr.strip()[:200])
 
-    # 0.15 GB RAM server: 1280px dan katta videolar uchun xotira yetmaydi
-    if (width > 1280 or height > 1280) and width > 0:
-        raise RuntimeError(
-            f"VIDEO_TOO_LARGE:{width}:{height}"
-        )
-
     fd, output_path = tempfile.mkstemp(suffix=".mp4")
     os.close(fd)
 
@@ -78,7 +83,10 @@ def process_video_for_circle(input_path: str) -> str:
         output_path,
     ]
 
-    logger.info("FFmpeg boshlandi: %s", " ".join(cmd))
+    logger.info("FFmpeg boshlandi (%dx%d): %s", width, height, " ".join(cmd))
+
+    # FFmpeg dan oldin Python heap ni tozalab, bo'sh RAM ni bo'shatamiz
+    _free_memory()
 
     result = subprocess.run(
         cmd,
@@ -92,6 +100,13 @@ def process_video_for_circle(input_path: str) -> str:
             os.unlink(output_path)
         except OSError:
             pass
+
+        # rc=-9 = SIGKILL (OOM) — xotira yetmadi
+        if result.returncode == -9:
+            raise RuntimeError(
+                f"OOM:{width}:{height}"
+            )
+
         stderr_tail = result.stderr[-800:] if result.stderr else "noma'lum xato"
         logger.error("FFmpeg muvaffaqiyatsiz (rc=%d):\n%s", result.returncode, stderr_tail)
         raise RuntimeError(f"FFmpeg xatosi (rc={result.returncode}):\n{stderr_tail}")

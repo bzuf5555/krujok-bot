@@ -108,15 +108,14 @@ async def handle_video(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
 
     except RuntimeError as exc:
         msg = str(exc)
-        if msg.startswith("VIDEO_TOO_LARGE:"):
+        if msg.startswith("OOM:"):
             _, w, h = msg.split(":")
-            logger.warning("O'lcham katta: %sx%s", w, h)
+            logger.warning("OOM kill: %sx%s", w, h)
             await status_msg.edit_text(
-                f"Video o'lcham juda katta: {w}×{h} piksel.\n\n"
-                "Iltimos, videoni Telegram da:\n"
-                "📎 Fayl sifatida EMAS\n"
-                "🎬 Video sifatida yuboring\n\n"
-                "Telegram videoni avtomatik kichraytiradi va bot ishlaydi."
+                f"Video ({w}×{h}) server xotirasidan oshib ketdi.\n\n"
+                "Iltimos, videoni Telegram da fayl sifatida emas,\n"
+                "oddiy video sifatida yuboring — Telegram avtomatik\n"
+                "kichraytiradi va bot ishlaydi."
             )
         else:
             logger.error("FFmpeg xatosi: %s", exc)
