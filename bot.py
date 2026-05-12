@@ -6,6 +6,8 @@ Foydalanuvchi video yuborganda FFmpeg yordamida кружок (video_note) ga ayl
 import logging
 import os
 import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from telegram import Update
 from telegram.error import TelegramError
@@ -141,6 +143,24 @@ async def handle_video(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
                     pass
 
 
+def _start_health_server() -> None:
+    """Render Web Service uchun health check HTTP server."""
+    port = int(os.environ.get("PORT", 10000))
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"OK")
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("0.0.0.0", port), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    logger.info("Health server port %d da ishlamoqda", port)
+
+
 def main() -> None:
     if not check_ffmpeg():
         print(
@@ -168,6 +188,7 @@ def main() -> None:
         )
     )
 
+    _start_health_server()
     print("Bot muvaffaqiyatli ishga tushdi. To'xtatish uchun Ctrl+C bosing.")
     app.run_polling(allowed_updates=Update.ALL_TYPES)
 
